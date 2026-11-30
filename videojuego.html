@@ -1,0 +1,169 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Cube Adventure</title>
+
+<style>
+    body {
+        margin: 0;
+        background: #16002e;
+        color: white;
+        font-family: Arial;
+        text-align: center;
+    }
+
+    h1 {
+        color: #00ffff;
+        font-size: 45px;
+    }
+
+    canvas {
+        background: #240047;
+        border: 3px solid #ff00ff;
+        display: block;
+        margin: 20px auto;
+    }
+
+    button {
+        background: #ff00cc;
+        color: white;
+        border: none;
+        padding: 15px 35px;
+        font-size: 20px;
+        cursor: pointer;
+        border-radius: 10px;
+    }
+
+    button:hover {
+        background: #00ccff;
+    }
+
+    #menu {
+        margin-top: 100px;
+    }
+
+    #game {
+        display: none;
+    }
+</style>
+</head>
+
+<body>
+
+<div id="menu">
+    <h1>CUBE ADVENTURE</h1>
+    <p>¡Esquiva los obstáculos y llega a la meta!</p>
+    <button onclick="startGame()">JUGAR</button>
+</div>
+
+<div id="game">
+    <h2>¡Llega hasta el final!</h2>
+    <canvas id="canvas" width="800" height="400"></canvas>
+    <p>Usa las flechas ← ↑ → ↓ para moverte.</p>
+</div>
+
+<script>
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let player;
+let obstacles;
+let gameRunning = false;
+
+// Iniciar el juego
+function startGame() {
+
+    document.getElementById("menu").style.display = "none";
+    document.getElementById("game").style.display = "block";
+
+    player = {
+        x: 50,
+        y: 180,
+        size: 30,
+        speed: 5
+    };
+
+    obstacles = [
+        {x: 200, y: 100, width: 30, height: 200},
+        {x: 350, y: 0, width: 30, height: 150},
+        {x: 500, y: 180, width: 30, height: 220},
+        {x: 650, y: 0, width: 30, height: 150}
+    ];
+
+    gameRunning = true;
+    draw();
+}
+
+// Movimiento del jugador
+document.addEventListener("keydown", function(event) {
+
+    if (!gameRunning) return;
+
+    if (event.key === "ArrowUp") player.y -= player.speed;
+    if (event.key === "ArrowDown") player.y += player.speed;
+    if (event.key === "ArrowLeft") player.x -= player.speed;
+    if (event.key === "ArrowRight") player.x += player.speed;
+
+    // Limitar movimiento
+    player.x = Math.max(0, Math.min(770, player.x));
+    player.y = Math.max(0, Math.min(370, player.y));
+
+});
+
+// Dibujar el juego
+function draw() {
+
+    if (!gameRunning) return;
+
+    ctx.clearRect(0, 0, 800, 400);
+
+    // Jugador
+    ctx.fillStyle = "#00ffff";
+    ctx.fillRect(player.x, player.y, player.size, player.size);
+
+    // Obstáculos
+    ctx.fillStyle = "#ff00cc";
+
+    for (let obstacle of obstacles) {
+
+        ctx.fillRect(
+            obstacle.x,
+            obstacle.y,
+            obstacle.width,
+            obstacle.height
+        );
+
+        // Comprobar colisión
+        if (
+            player.x < obstacle.x + obstacle.width &&
+            player.x + player.size > obstacle.x &&
+            player.y < obstacle.y + obstacle.height &&
+            player.y + player.size > obstacle.y
+        ) {
+            gameRunning = false;
+            alert("¡Has perdido!");
+            location.reload();
+        }
+    }
+
+    // Meta
+    ctx.fillStyle = "#00ff66";
+    ctx.fillRect(750, 0, 20, 400);
+
+    // Comprobar victoria
+    if (player.x + player.size >= 750) {
+        gameRunning = false;
+        alert("¡ENHORABUENA! ¡HAS GANADO!");
+        location.reload();
+    }
+
+    requestAnimationFrame(draw);
+}
+
+</script>
+
+</body>
+</html>
