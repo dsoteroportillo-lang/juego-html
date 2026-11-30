@@ -1,0 +1,760 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Cube Adventure</title>
+
+<style>
+    body {
+        margin: 0;
+        background: #16002e;
+        color: white;
+        font-family: Arial;
+        text-align: center;
+    }
+
+    h1 {
+        color: #00ffff;
+        font-size: 45px;
+    }
+
+    h2 {
+        color: #ff00cc;
+    }
+
+    button {
+        background: #ff00cc;
+        color: white;
+        border: none;
+        padding: 13px 25px;
+        margin: 8px;
+        font-size: 17px;
+        border-radius: 10px;
+        cursor: pointer;
+    }
+
+    button:hover {
+        background: #00ccff;
+        color: #16002e;
+    }
+
+    #menu {
+        margin-top: 90px;
+    }
+
+    #game {
+        display: none;
+    }
+
+    canvas {
+        background: #240047;
+        border: 3px solid #ff00ff;
+        display: block;
+        margin: 15px auto;
+    }
+
+    #info {
+        color: #00ffff;
+        font-size: 17px;
+    }
+
+    #message {
+        color: #00ff66;
+        font-size: 22px;
+        font-weight: bold;
+    }
+</style>
+</head>
+
+<body>
+
+<!-- MENÚ PRINCIPAL -->
+
+<div id="menu">
+
+    <h1>CUBE ADVENTURE</h1>
+
+    <p>¡Esquiva los obstáculos y llega hasta la meta!</p>
+
+    <h2>Selecciona un nivel</h2>
+
+    <button onclick="startGame(1)">
+        NIVEL 1
+    </button>
+
+    <button onclick="startGame(2)">
+        NIVEL 2
+    </button>
+
+    <button onclick="startGame(3)">
+        NIVEL 3
+    </button>
+
+</div>
+
+
+<!-- PANTALLA DEL JUEGO -->
+
+<div id="game">
+
+    <h2 id="levelTitle"></h2>
+
+    <p id="info">
+        Usa las flechas para moverte.
+    </p>
+
+    <canvas id="canvas" width="800" height="400"></canvas>
+
+    <p id="message"></p>
+
+    <button onclick="backToMenu()">
+        VOLVER AL MENÚ
+    </button>
+
+</div>
+
+
+<script>
+
+// ELEMENTOS PRINCIPALES
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let player;
+let obstacles = [];
+let projectiles = [];
+let saws = [];
+let machines = [];
+let doors = [];
+let buttons = [];
+
+let currentLevel = 1;
+let gameRunning = false;
+let won = false;
+
+let keys = {};
+let lastShot = 0;
+let animationId = null;
+
+
+// CREAR JUGADOR
+
+function createPlayer() {
+
+    return {
+        x: 40,
+        y: 180,
+        size: 30,
+        speed: 4
+    };
+
+}
+
+
+// INICIAR NIVEL
+
+function startGame(level) {
+
+    currentLevel = level;
+
+    player = createPlayer();
+
+    obstacles = [];
+    projectiles = [];
+    saws = [];
+    machines = [];
+    doors = [];
+    buttons = [];
+
+    lastShot = 0;
+    won = false;
+    keys = {};
+
+    document.getElementById("menu").style.display = "none";
+    document.getElementById("game").style.display = "block";
+
+    document.getElementById("message").innerText = "";
+
+    document.getElementById("levelTitle").innerText =
+        "NIVEL " + level;
+
+    gameRunning = true;
+
+
+    // NIVEL 1: OBSTÁCULOS CLÁSICOS
+
+    if (level === 1) {
+
+        document.getElementById("levelTitle").innerText =
+            "NIVEL 1 - EL COMIENZO";
+
+        obstacles = [
+            {x: 180, y: 100, width: 35, height: 200},
+            {x: 330, y: 0, width: 35, height: 140},
+            {x: 470, y: 180, width: 35, height: 220},
+            {x: 610, y: 0, width: 35, height: 140}
+        ];
+
+    }
+
+
+    // NIVEL 2: MÁQUINAS Y SIERRAS
+
+    if (level === 2) {
+
+        document.getElementById("levelTitle").innerText =
+            "NIVEL 2 - LA FÁBRICA";
+
+        machines = [
+            {x: 160, y: 40},
+            {x: 400, y: 300}
+        ];
+
+        saws = [
+            {x: 280, y: 100, radius: 22, speed: 2, direction: 1},
+            {x: 540, y: 280, radius: 22, speed: 2.5, direction: -1},
+            {x: 680, y: 150, radius: 22, speed: 1.8, direction: 1}
+        ];
+
+    }
+
+
+    // NIVEL 3: PUERTAS Y BOTONES
+
+    if (level === 3) {
+
+        document.getElementById("levelTitle").innerText =
+            "NIVEL 3 - LA FORTALEZA";
+
+        obstacles = [
+            {x: 230, y: 0, width: 30, height: 125},
+            {x: 230, y: 275, width: 30, height: 125},
+            {x: 450, y: 0, width: 30, height: 125},
+            {x: 450, y: 275, width: 30, height: 125}
+        ];
+
+        doors = [
+            {x: 350, y: 0, width: 25, height: 400, open: false},
+            {x: 600, y: 0, width: 25, height: 400, open: false}
+        ];
+
+        buttons = [
+            {x: 300, y: 180, radius: 15, activated: false},
+            {x: 550, y: 180, radius: 15, activated: false}
+        ];
+
+    }
+
+
+    if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+    }
+
+    draw();
+
+}
+
+
+// CONTROL DEL TECLADO
+
+document.addEventListener("keydown", function(event) {
+
+    if (!gameRunning) return;
+
+    keys[event.key] = true;
+
+    // Evitar que las flechas desplacen la página
+
+    if (event.key.startsWith("Arrow")) {
+        event.preventDefault();
+    }
+
+    // ACTIVAR BOTONES CON E
+
+    if (event.key.toLowerCase() === "e" && currentLevel === 3) {
+
+        for (let i = 0; i < buttons.length; i++) {
+
+            let dx = player.x + player.size / 2 - buttons[i].x;
+            let dy = player.y + player.size / 2 - buttons[i].y;
+
+            let distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance < 65 && !buttons[i].activated) {
+
+                buttons[i].activated = true;
+                doors[i].open = true;
+
+            }
+
+        }
+
+    }
+
+});
+
+
+document.addEventListener("keyup", function(event) {
+    keys[event.key] = false;
+});
+
+
+// MOVIMIENTO DEL JUGADOR
+
+function movePlayer() {
+
+    let oldX = player.x;
+    let oldY = player.y;
+
+    if (keys["ArrowUp"]) player.y -= player.speed;
+    if (keys["ArrowDown"]) player.y += player.speed;
+    if (keys["ArrowLeft"]) player.x -= player.speed;
+    if (keys["ArrowRight"]) player.x += player.speed;
+
+    player.x = Math.max(0, Math.min(770, player.x));
+    player.y = Math.max(0, Math.min(370, player.y));
+
+    // Comprobar obstáculos
+
+    let allObstacles = [...obstacles];
+
+    for (let door of doors) {
+        if (!door.open) {
+            allObstacles.push(door);
+        }
+    }
+
+    for (let obstacle of allObstacles) {
+
+        if (collision(player, obstacle)) {
+
+            player.x = oldX;
+            player.y = oldY;
+
+        }
+
+    }
+
+}
+
+
+// DETECTAR COLISIONES
+
+function collision(a, b) {
+
+    return (
+        a.x < b.x + b.width &&
+        a.x + a.size > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.size > b.y
+    );
+
+}
+
+
+// CREAR PROYECTILES
+
+function shoot(time) {
+
+    if (currentLevel !== 2) return;
+
+    if (time - lastShot > 1400) {
+
+        for (let machine of machines) {
+
+            projectiles.push({
+                x: machine.x + 25,
+                y: machine.y + 20,
+                radius: 9,
+                speed: 3
+            });
+
+        }
+
+        lastShot = time;
+
+    }
+
+}
+
+
+// ACTUALIZAR PROYECTILES
+
+function updateProjectiles() {
+
+    for (let projectile of projectiles) {
+
+        projectile.x += projectile.speed;
+
+        // Colisión con el jugador
+
+        let dx = player.x + 15 - projectile.x;
+        let dy = player.y + 15 - projectile.y;
+
+        let distance = Math.sqrt(dx * dx + dy * dy);
+
+        if (distance < 23) {
+
+            loseGame();
+
+        }
+
+    }
+
+    projectiles = projectiles.filter(p => p.x < 820);
+
+}
+
+
+// ACTUALIZAR SIERRAS
+
+function updateSaws() {
+
+    for (let saw of saws) {
+
+        saw.y += saw.speed * saw.direction;
+
+        if (saw.y > 370 || saw.y < 30) {
+
+            saw.direction *= -1;
+
+        }
+
+        // Detectar colisión
+
+        let dx = player.x + 15 - saw.x;
+        let dy = player.y + 15 - saw.y;
+
+        let distance = Math.sqrt(dx * dx + dy * dy);
+
+        if (distance < saw.radius + 15) {
+
+            loseGame();
+
+        }
+
+    }
+
+}
+
+
+// DIBUJAR JUGADOR
+
+function drawPlayer() {
+
+    ctx.fillStyle = "#00ffff";
+
+    ctx.shadowColor = "#00ffff";
+    ctx.shadowBlur = 15;
+
+    ctx.fillRect(
+        player.x,
+        player.y,
+        player.size,
+        player.size
+    );
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// DIBUJAR OBSTÁCULOS
+
+function drawObstacles() {
+
+    ctx.fillStyle = "#ff00cc";
+
+    for (let obstacle of obstacles) {
+
+        ctx.fillRect(
+            obstacle.x,
+            obstacle.y,
+            obstacle.width,
+            obstacle.height
+        );
+
+    }
+
+}
+
+
+// DIBUJAR MÁQUINAS
+
+function drawMachines() {
+
+    ctx.fillStyle = "#ffaa00";
+
+    for (let machine of machines) {
+
+        ctx.fillRect(machine.x, machine.y, 35, 40);
+
+        ctx.fillStyle = "#ffffff";
+
+        ctx.fillRect(machine.x + 25, machine.y + 13, 15, 12);
+
+        ctx.fillStyle = "#ffaa00";
+
+    }
+
+}
+
+
+// DIBUJAR PROYECTILES
+
+function drawProjectiles() {
+
+    ctx.fillStyle = "#ffff00";
+    ctx.shadowColor = "#ffff00";
+    ctx.shadowBlur = 15;
+
+    for (let projectile of projectiles) {
+
+        ctx.beginPath();
+
+        ctx.arc(
+            projectile.x,
+            projectile.y,
+            projectile.radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+    }
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// DIBUJAR SIERRAS
+
+function drawSaws() {
+
+    for (let saw of saws) {
+
+        ctx.fillStyle = "#ff3333";
+        ctx.shadowColor = "#ff3333";
+        ctx.shadowBlur = 12;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            saw.x,
+            saw.y,
+            saw.radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+        // Centro de la sierra
+
+        ctx.fillStyle = "#ffffff";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            saw.x,
+            saw.y,
+            7,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+    }
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// DIBUJAR PUERTAS
+
+function drawDoors() {
+
+    for (let door of doors) {
+
+        if (!door.open) {
+
+            ctx.fillStyle = "#ff3333";
+
+            ctx.fillRect(
+                door.x,
+                door.y,
+                door.width,
+                door.height
+            );
+
+        }
+
+    }
+
+}
+
+
+// DIBUJAR BOTONES
+
+function drawButtons() {
+
+    for (let button of buttons) {
+
+        ctx.fillStyle = button.activated ?
+            "#00ff66" : "#ffff00";
+
+        ctx.shadowColor = button.activated ?
+            "#00ff66" : "#ffff00";
+
+        ctx.shadowBlur = 15;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            button.x,
+            button.y,
+            button.radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+    }
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// DIBUJAR META
+
+function drawGoal() {
+
+    ctx.fillStyle = "#00ff66";
+    ctx.shadowColor = "#00ff66";
+    ctx.shadowBlur = 20;
+
+    ctx.fillRect(770, 0, 30, 400);
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// COMPROBAR VICTORIA
+
+function checkWin() {
+
+    if (player.x + player.size >= 770) {
+
+        if (currentLevel < 3) {
+
+            gameRunning = false;
+
+            document.getElementById("message").innerText =
+                "¡NIVEL COMPLETADO!";
+
+            document.getElementById("message").innerHTML +=
+                '<br><button onclick="startGame(' +
+                (currentLevel + 1) +
+                ')">SIGUIENTE NIVEL</button>';
+
+        } else {
+
+            gameRunning = false;
+
+            document.getElementById("message").innerText =
+                "¡FELICIDADES! HAS COMPLETADO EL JUEGO";
+
+        }
+
+    }
+
+}
+
+
+// PERDER PARTIDA
+
+function loseGame() {
+
+    if (!gameRunning) return;
+
+    gameRunning = false;
+
+    document.getElementById("message").innerText =
+        "¡HAS PERDIDO!";
+
+    document.getElementById("message").innerHTML +=
+        '<br><button onclick="startGame(' +
+        currentLevel +
+        ')">REINTENTAR</button>';
+
+}
+
+
+// VOLVER AL MENÚ
+
+function backToMenu() {
+
+    gameRunning = false;
+
+    if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+    }
+
+    document.getElementById("game").style.display = "none";
+    document.getElementById("menu").style.display = "block";
+
+}
+
+
+// BUCLE PRINCIPAL DEL JUEGO
+
+function draw(time = 0) {
+
+    if (!gameRunning) return;
+
+    ctx.clearRect(0, 0, 800, 400);
+
+    movePlayer();
+
+    shoot(time);
+
+    updateProjectiles();
+
+    if (!gameRunning) return;
+
+    updateSaws();
+
+    if (!gameRunning) return;
+
+    drawObstacles();
+    drawMachines();
+    drawProjectiles();
+    drawSaws();
+    drawDoors();
+    drawButtons();
+    drawGoal();
+    drawPlayer();
+
+    checkWin();
+
+    if (gameRunning) {
+
+        animationId = requestAnimationFrame(draw);
+
+    }
+
+}
+
+</script>
+
+</body>
+</html>
