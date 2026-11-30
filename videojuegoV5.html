@@ -1,0 +1,1327 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Cube Adventure</title>
+
+<style>
+body {
+    margin: 0;
+    background: #16002e;
+    color: white;
+    font-family: Arial;
+    text-align: center;
+}
+
+h1 {
+    color: #00ffff;
+    font-size: 45px;
+}
+
+h2 {
+    color: #ff00cc;
+}
+
+button {
+    background: #ff00cc;
+    color: white;
+    border: none;
+    padding: 13px 25px;
+    margin: 8px;
+    font-size: 17px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #00ccff;
+    color: #16002e;
+}
+
+#menu {
+    margin-top: 90px;
+}
+
+#game {
+    display: none;
+}
+
+canvas {
+    background: #240047;
+    border: 3px solid #ff00ff;
+    display: block;
+    margin: 15px auto;
+    max-width: 95%;
+}
+
+#info {
+    color: #00ffff;
+}
+
+#message {
+    color: #00ff66;
+    font-size: 22px;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div id="menu">
+
+    <h1>CUBE ADVENTURE</h1>
+
+    <p>¡Esquiva los obstáculos y llega hasta la meta!</p>
+
+    <h2>Selecciona un nivel</h2>
+
+    <button onclick="startGame(1)">NIVEL 1</button>
+    <button onclick="startGame(2)">NIVEL 2</button>
+    <button onclick="startGame(3)">NIVEL 3</button>
+
+</div>
+
+
+<div id="game">
+
+    <h2 id="levelTitle"></h2>
+
+    <p id="info">Utiliza las flechas para moverte.</p>
+
+    <canvas id="canvas" width="800" height="400"></canvas>
+
+    <p id="message"></p>
+
+    <button onclick="backToMenu()">VOLVER AL MENÚ</button>
+
+</div>
+
+
+<script>
+
+// =====================================
+// VARIABLES
+// =====================================
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let player;
+
+let obstacles = [];
+let projectiles = [];
+let saws = [];
+let machines = [];
+let doors = [];
+let buttons = [];
+let spikes = [];
+
+let currentLevel = 1;
+
+let gameRunning = false;
+let animationId = null;
+
+let keys = {};
+let lastShot = 0;
+
+
+// CHECKPOINT
+
+let checkpoint = {
+    x: 450,
+    y: 150,
+    activated: false
+};
+
+
+// =====================================
+// CREAR JUGADOR
+// =====================================
+
+function createPlayer() {
+
+    return {
+        x: 40,
+        y: 180,
+        size: 30,
+        speed: 4
+    };
+
+}
+
+
+// =====================================
+// INICIAR NIVEL
+// =====================================
+
+function startGame(level) {
+
+    currentLevel = level;
+
+    player = createPlayer();
+
+    obstacles = [];
+    projectiles = [];
+    saws = [];
+    machines = [];
+    doors = [];
+    buttons = [];
+    spikes = [];
+
+    keys = {};
+    lastShot = 0;
+
+    checkpoint.activated = false;
+
+    if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+    }
+
+    document.getElementById("menu").style.display = "none";
+    document.getElementById("game").style.display = "block";
+
+    document.getElementById("message").innerHTML = "";
+
+    gameRunning = true;
+
+
+    // =====================================
+    // NIVEL 1
+    // =====================================
+
+    if (level === 1) {
+
+        document.getElementById("levelTitle").innerText =
+            "NIVEL 1 - EL COMIENZO";
+
+        document.getElementById("info").innerText =
+            "Esquiva los bloques y llega a la meta.";
+
+        obstacles = [
+            {x:180, y:100, width:35, height:200},
+            {x:330, y:0, width:35, height:140},
+            {x:470, y:180, width:35, height:220},
+            {x:610, y:0, width:35, height:140}
+        ];
+
+    }
+
+
+    // =====================================
+    // NIVEL 2: LABERINTO CORREGIDO
+    // =====================================
+
+    if (level === 2) {
+
+        document.getElementById("levelTitle").innerText =
+            "NIVEL 2 - LABERINTO INDUSTRIAL";
+
+        document.getElementById("info").innerText =
+            "Busca la salida y toca la bandera verde.";
+
+        // PAREDES DEL LABERINTO
+        // Los huecos principales tienen 80-100 px.
+
+        obstacles = [
+
+            // PRIMERA SECCION
+
+            {x:180, y:0, width:18, height:120},
+            {x:180, y:220, width:18, height:180},
+
+            {x:40, y:65, width:90, height:18},
+            {x:40, y:310, width:100, height:18},
+
+            {x:220, y:30, width:100, height:18},
+            {x:220, y:330, width:100, height:18},
+
+
+            // SEGUNDA SECCION
+
+            {x:360, y:0, width:18, height:100},
+            {x:360, y:200, width:18, height:200},
+
+            {x:230, y:270, width:100, height:18},
+            {x:400, y:30, width:100, height:18},
+
+            {x:400, y:300, width:110, height:18},
+
+
+            // TERCERA SECCION
+
+            {x:560, y:0, width:18, height:120},
+            {x:560, y:220, width:18, height:180},
+
+            {x:600, y:40, width:110, height:18},
+            {x:600, y:320, width:100, height:18},
+
+            {x:700, y:150, width:18, height:100}
+
+        ];
+
+
+        // SIERRAS
+        // Se desplazan por zonas laterales.
+        // No ocupan los pasillos principales.
+
+        saws = [
+
+            {
+                x:230, y:55, radius:16,
+                speed:2, min:215, max:325,
+                direction:1, axis:"x"
+            },
+
+            {
+                x:230, y:350, radius:16,
+                speed:2.5, min:215, max:325,
+                direction:1, axis:"x"
+            },
+
+            {
+                x:400, y:65, radius:16,
+                speed:2, min:390, max:510,
+                direction:1, axis:"x"
+            },
+
+            {
+                x:400, y:350, radius:16,
+                speed:2.5, min:390, max:520,
+                direction:1, axis:"x"
+            },
+
+            {
+                x:620, y:65, radius:16,
+                speed:2, min:590, max:700,
+                direction:1, axis:"x"
+            },
+
+            {
+                x:620, y:350, radius:16,
+                speed:2.5, min:590, max:720,
+                direction:1, axis:"x"
+            }
+
+        ];
+
+
+        // LANZADORES DE PROYECTILES
+
+        machines = [
+
+            {
+                x:200,
+                y:270,
+                direction:1
+            },
+
+            {
+                x:380,
+                y:260,
+                direction:1
+            },
+
+            {
+                x:580,
+                y:270,
+                direction:-1
+            }
+
+        ];
+
+
+        // CHECKPOINT EN ZONA SEGURA
+
+        checkpoint = {
+            x:450,
+            y:150,
+            activated:false
+        };
+
+    }
+
+
+    // =====================================
+    // NIVEL 3: FORTALEZA
+    // =====================================
+
+    if (level === 3) {
+
+        document.getElementById("levelTitle").innerText =
+            "NIVEL 3 - FORTALEZA EXTREMA";
+
+        document.getElementById("info").innerText =
+            "Esquiva las sierras, evita los pinchos y activa los botones.";
+
+        // PAREDES ESTRATEGICAS
+
+        obstacles = [
+
+            // ZONA 1
+
+            {x:120, y:0, width:20, height:130},
+            {x:120, y:260, width:20, height:140},
+
+            {x:170, y:70, width:120, height:20},
+            {x:170, y:320, width:100, height:20},
+
+            {x:280, y:140, width:20, height:120},
+
+
+            // ZONA 2
+
+            {x:350, y:0, width:20, height:120},
+            {x:350, y:230, width:20, height:170},
+
+            {x:220, y:280, width:100, height:20},
+            {x:400, y:65, width:110, height:20},
+
+            {x:430, y:280, width:110, height:20},
+
+
+            // ZONA 3
+
+            {x:520, y:0, width:20, height:125},
+            {x:520, y:260, width:20, height:140},
+
+            {x:570, y:120, width:100, height:20},
+            {x:570, y:320, width:100, height:20},
+
+            {x:720, y:0, width:20, height:130},
+            {x:720, y:260, width:20, height:140}
+
+        ];
+
+
+        // PINCHOS: AHORA SON LETALES
+
+        spikes = [
+
+            {x:200, y:190, width:45, height:30},
+            {x:390, y:340, width:45, height:30},
+            {x:550, y:190, width:45, height:30},
+            {x:680, y:65, width:45, height:30}
+
+        ];
+
+
+        // SIERRAS
+
+        saws = [
+
+            {
+                x:170, y:150, radius:18,
+                speed:2, min:150, max:270,
+                direction:1, axis:"x"
+            },
+
+            {
+                x:240, y:350, radius:18,
+                speed:2.5, min:180, max:320,
+                direction:1, axis:"x"
+            },
+
+            {
+                x:310, y:180, radius:18,
+                speed:2, min:140, max:240,
+                direction:1, axis:"y"
+            },
+
+            {
+                x:400, y:190, radius:18,
+                speed:2.5, min:150, max:260,
+                direction:1, axis:"y"
+            },
+
+            {
+                x:480, y:350, radius:18,
+                speed:2, min:440, max:510,
+                direction:1, axis:"x"
+            },
+
+            {
+                x:580, y:260, radius:18,
+                speed:2.5, min:170, max:260,
+                direction:1, axis:"y"
+            },
+
+            {
+                x:640, y:180, radius:18,
+                speed:2, min:590, max:690,
+                direction:1, axis:"x"
+            },
+
+            {
+                x:700, y:350, radius:18,
+                speed:2.5, min:650, max:710,
+                direction:1, axis:"x"
+            }
+
+        ];
+
+
+        // PUERTAS
+
+        doors = [
+
+            {
+                x:370,
+                y:0,
+                width:20,
+                height:400,
+                open:false
+            },
+
+            {
+                x:690,
+                y:0,
+                width:20,
+                height:400,
+                open:false
+            }
+
+        ];
+
+
+        // BOTONES
+
+        buttons = [
+
+            {
+                x:300,
+                y:350,
+                radius:18,
+                activated:false
+            },
+
+            {
+                x:620,
+                y:55,
+                radius:18,
+                activated:false
+            }
+
+        ];
+
+    }
+
+    draw();
+
+}
+
+
+// =====================================
+// CONTROLES
+// =====================================
+
+document.addEventListener("keydown", function(event) {
+
+    if (!gameRunning) return;
+
+    keys[event.key] = true;
+
+    if (event.key.startsWith("Arrow")) {
+        event.preventDefault();
+    }
+
+});
+
+document.addEventListener("keyup", function(event) {
+
+    keys[event.key] = false;
+
+});
+
+
+// =====================================
+// COLISIONES RECTANGULARES
+// =====================================
+
+function collision(a, b) {
+
+    return (
+        a.x < b.x + b.width &&
+        a.x + a.size > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.size > b.y
+    );
+
+}
+
+
+// =====================================
+// COLISIONES CIRCULARES
+// =====================================
+
+function circleCollision(x, y, radius) {
+
+    let centerX = player.x + player.size / 2;
+    let centerY = player.y + player.size / 2;
+
+    let dx = centerX - x;
+    let dy = centerY - y;
+
+    let distance = Math.sqrt(dx * dx + dy * dy);
+
+    return distance < radius + player.size / 2;
+
+}
+
+
+// =====================================
+// COLISIONES CON PINCHOS
+// =====================================
+
+function checkSpikeCollision() {
+
+    for (let spike of spikes) {
+
+        if (collision(player, spike)) {
+
+            loseGame();
+            return true;
+
+        }
+
+    }
+
+    return false;
+
+}
+
+
+// =====================================
+// OBTENER PAREDES
+// =====================================
+
+function getSolidObjects() {
+
+    let solidObjects = [...obstacles];
+
+    for (let door of doors) {
+
+        if (!door.open) {
+            solidObjects.push(door);
+        }
+
+    }
+
+    return solidObjects;
+
+}
+
+
+// =====================================
+// MOVIMIENTO DEL JUGADOR
+// =====================================
+
+function movePlayer() {
+
+    let solidObjects = getSolidObjects();
+
+    let oldX = player.x;
+    let oldY = player.y;
+
+    // Movimiento horizontal
+
+    if (keys["ArrowLeft"]) player.x -= player.speed;
+    if (keys["ArrowRight"]) player.x += player.speed;
+
+    player.x = Math.max(0, Math.min(770, player.x));
+
+    for (let obstacle of solidObjects) {
+
+        if (collision(player, obstacle)) {
+
+            player.x = oldX;
+            break;
+
+        }
+
+    }
+
+
+    // Movimiento vertical
+
+    if (keys["ArrowUp"]) player.y -= player.speed;
+    if (keys["ArrowDown"]) player.y += player.speed;
+
+    player.y = Math.max(0, Math.min(370, player.y));
+
+    for (let obstacle of solidObjects) {
+
+        if (collision(player, obstacle)) {
+
+            player.y = oldY;
+            break;
+
+        }
+
+    }
+
+}
+
+
+// =====================================
+// CHECKPOINT
+// =====================================
+
+function checkCheckpoint() {
+
+    if (currentLevel !== 2) return;
+
+    if (checkpoint.activated) return;
+
+    if (circleCollision(
+        checkpoint.x,
+        checkpoint.y,
+        22
+    )) {
+
+        checkpoint.activated = true;
+
+        document.getElementById("info").innerText =
+            "¡CHECKPOINT ACTIVADO! Ya puedes reaparecer aquí.";
+
+    }
+
+}
+
+
+// =====================================
+// DIBUJAR CHECKPOINT
+// =====================================
+
+function drawCheckpoint() {
+
+    if (currentLevel !== 2) return;
+
+    ctx.fillStyle = checkpoint.activated ?
+        "#00ff66" : "#00aa66";
+
+    ctx.shadowColor = "#00ff66";
+    ctx.shadowBlur = 18;
+
+    // Base
+
+    ctx.fillRect(
+        checkpoint.x - 15,
+        checkpoint.y - 5,
+        30,
+        10
+    );
+
+    // Poste
+
+    ctx.fillRect(
+        checkpoint.x - 3,
+        checkpoint.y - 35,
+        5,
+        35
+    );
+
+    // Bandera
+
+    ctx.beginPath();
+
+    ctx.moveTo(checkpoint.x + 2, checkpoint.y - 35);
+    ctx.lineTo(checkpoint.x + 25, checkpoint.y - 25);
+    ctx.lineTo(checkpoint.x + 2, checkpoint.y - 15);
+
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// =====================================
+// BOTONES DEL NIVEL 3
+// =====================================
+
+function checkButtons() {
+
+    for (let i = 0; i < buttons.length; i++) {
+
+        let button = buttons[i];
+
+        if (button.activated) continue;
+
+        if (circleCollision(
+            button.x,
+            button.y,
+            button.radius
+        )) {
+
+            button.activated = true;
+
+            doors[i].open = true;
+
+        }
+
+    }
+
+}
+
+
+// =====================================
+// PROYECTILES
+// =====================================
+
+function shoot(time) {
+
+    if (currentLevel !== 2) return;
+
+    if (time - lastShot > 1600) {
+
+        for (let machine of machines) {
+
+            projectiles.push({
+
+                x:machine.x,
+                y:machine.y,
+                radius:7,
+                speed:3,
+                direction:machine.direction
+
+            });
+
+        }
+
+        lastShot = time;
+
+    }
+
+}
+
+
+// =====================================
+// ACTUALIZAR PROYECTILES
+// =====================================
+
+function updateProjectiles() {
+
+    for (let projectile of projectiles) {
+
+        projectile.x +=
+            projectile.speed * projectile.direction;
+
+        if (circleCollision(
+            projectile.x,
+            projectile.y,
+            projectile.radius
+        )) {
+
+            loseGame();
+            return;
+
+        }
+
+    }
+
+    projectiles = projectiles.filter(function(p) {
+
+        return p.x > 0 && p.x < 800;
+
+    });
+
+}
+
+
+// =====================================
+// ACTUALIZAR SIERRAS
+// =====================================
+
+function updateSaws() {
+
+    for (let saw of saws) {
+
+        if (saw.axis === "x") {
+
+            saw.x += saw.speed * saw.direction;
+
+            if (saw.x >= saw.max || saw.x <= saw.min) {
+
+                saw.direction *= -1;
+
+            }
+
+        }
+
+        if (saw.axis === "y") {
+
+            saw.y += saw.speed * saw.direction;
+
+            if (saw.y >= saw.max || saw.y <= saw.min) {
+
+                saw.direction *= -1;
+
+            }
+
+        }
+
+        if (circleCollision(
+            saw.x,
+            saw.y,
+            saw.radius
+        )) {
+
+            loseGame();
+            return;
+
+        }
+
+    }
+
+}
+
+
+// =====================================
+// DIBUJAR JUGADOR
+// =====================================
+
+function drawPlayer() {
+
+    ctx.fillStyle = "#00ffff";
+
+    ctx.shadowColor = "#00ffff";
+    ctx.shadowBlur = 15;
+
+    ctx.fillRect(
+        player.x,
+        player.y,
+        player.size,
+        player.size
+    );
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// =====================================
+// DIBUJAR PAREDES
+// =====================================
+
+function drawObstacles() {
+
+    ctx.fillStyle = "#ff00cc";
+
+    ctx.shadowColor = "#ff00cc";
+    ctx.shadowBlur = 5;
+
+    for (let obstacle of obstacles) {
+
+        ctx.fillRect(
+            obstacle.x,
+            obstacle.y,
+            obstacle.width,
+            obstacle.height
+        );
+
+    }
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// =====================================
+// DIBUJAR PINCHOS
+// =====================================
+
+function drawSpikes() {
+
+    for (let spike of spikes) {
+
+        ctx.fillStyle = "#ff3333";
+
+        ctx.shadowColor = "#ff3333";
+        ctx.shadowBlur = 10;
+
+        let count = Math.floor(spike.width / 15);
+
+        for (let i = 0; i < count; i++) {
+
+            let x = spike.x + i * 15;
+
+            ctx.beginPath();
+
+            ctx.moveTo(x, spike.y + spike.height);
+            ctx.lineTo(x + 7.5, spike.y);
+            ctx.lineTo(x + 15, spike.y + spike.height);
+
+            ctx.closePath();
+            ctx.fill();
+
+        }
+
+    }
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// =====================================
+// DIBUJAR MÁQUINAS
+// =====================================
+
+function drawMachines() {
+
+    for (let machine of machines) {
+
+        ctx.fillStyle = "#ffaa00";
+
+        ctx.fillRect(
+            machine.x - 12,
+            machine.y - 12,
+            24,
+            24
+        );
+
+        ctx.fillStyle = "#ffffff";
+
+        ctx.fillRect(
+            machine.x - 5,
+            machine.y - 5,
+            10,
+            10
+        );
+
+    }
+
+}
+
+
+// =====================================
+// DIBUJAR PROYECTILES
+// =====================================
+
+function drawProjectiles() {
+
+    ctx.fillStyle = "#ffff00";
+
+    ctx.shadowColor = "#ffff00";
+    ctx.shadowBlur = 15;
+
+    for (let projectile of projectiles) {
+
+        ctx.beginPath();
+
+        ctx.arc(
+            projectile.x,
+            projectile.y,
+            projectile.radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+    }
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// =====================================
+// DIBUJAR SIERRAS
+// =====================================
+
+function drawSaws() {
+
+    for (let saw of saws) {
+
+        ctx.fillStyle = "#ff3333";
+
+        ctx.shadowColor = "#ff3333";
+        ctx.shadowBlur = 12;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            saw.x,
+            saw.y,
+            saw.radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            saw.x,
+            saw.y,
+            7,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+    }
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// =====================================
+// DIBUJAR PUERTAS
+// =====================================
+
+function drawDoors() {
+
+    for (let door of doors) {
+
+        if (!door.open) {
+
+            ctx.fillStyle = "#ff3333";
+
+            ctx.shadowColor = "#ff3333";
+            ctx.shadowBlur = 12;
+
+            ctx.fillRect(
+                door.x,
+                door.y,
+                door.width,
+                door.height
+            );
+
+        }
+
+    }
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// =====================================
+// DIBUJAR BOTONES
+// =====================================
+
+function drawButtons() {
+
+    for (let button of buttons) {
+
+        ctx.fillStyle = button.activated ?
+            "#00ff66" : "#ffff00";
+
+        ctx.shadowColor = button.activated ?
+            "#00ff66" : "#ffff00";
+
+        ctx.shadowBlur = 15;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            button.x,
+            button.y,
+            button.radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+    }
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// =====================================
+// DIBUJAR META
+// =====================================
+
+function drawGoal() {
+
+    ctx.fillStyle = "#00ff66";
+
+    ctx.shadowColor = "#00ff66";
+    ctx.shadowBlur = 20;
+
+    ctx.fillRect(770, 0, 30, 400);
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// =====================================
+// COMPROBAR VICTORIA
+// =====================================
+
+function checkWin() {
+
+    if (player.x + player.size >= 770) {
+
+        gameRunning = false;
+
+        if (currentLevel < 3) {
+
+            document.getElementById("message").innerHTML =
+                "¡NIVEL COMPLETADO!";
+
+            document.getElementById("message").innerHTML +=
+                '<br><button onclick="startGame(' +
+                (currentLevel + 1) +
+                ')">SIGUIENTE NIVEL</button>';
+
+        } else {
+
+            document.getElementById("message").innerText =
+                "¡FELICIDADES! HAS COMPLETADO EL JUEGO";
+
+        }
+
+    }
+
+}
+
+
+// =====================================
+// PERDER PARTIDA
+// =====================================
+
+function loseGame() {
+
+    if (!gameRunning) return;
+
+    gameRunning = false;
+
+    if (currentLevel === 2 && checkpoint.activated) {
+
+        document.getElementById("message").innerHTML =
+            "¡HAS PERDIDO!";
+
+        document.getElementById("message").innerHTML +=
+            '<br><button onclick="respawnCheckpoint()">REAPARECER EN CHECKPOINT</button>';
+
+    } else {
+
+        document.getElementById("message").innerHTML =
+            "¡HAS PERDIDO!";
+
+        document.getElementById("message").innerHTML +=
+            '<br><button onclick="startGame(' +
+            currentLevel +
+            ')">REINTENTAR</button>';
+
+    }
+
+}
+
+
+// =====================================
+// REAPARECER EN CHECKPOINT
+// =====================================
+
+function respawnCheckpoint() {
+
+    player.x = checkpoint.x - 15;
+    player.y = checkpoint.y - 15;
+
+    projectiles = [];
+
+    lastShot = 0;
+    keys = {};
+
+    document.getElementById("message").innerHTML = "";
+
+    document.getElementById("info").innerText =
+        "¡Checkpoint activo! Continúa hacia la salida.";
+
+    gameRunning = true;
+
+    draw();
+
+}
+
+
+// =====================================
+// VOLVER AL MENÚ
+// =====================================
+
+function backToMenu() {
+
+    gameRunning = false;
+
+    if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+    }
+
+    keys = {};
+
+    document.getElementById("game").style.display = "none";
+    document.getElementById("menu").style.display = "block";
+
+}
+
+
+// =====================================
+// BUCLE PRINCIPAL
+// =====================================
+
+function draw(time = 0) {
+
+    if (!gameRunning) return;
+
+    ctx.clearRect(0, 0, 800, 400);
+
+    movePlayer();
+
+    checkCheckpoint();
+
+    checkButtons();
+
+    // Los pinchos matan al jugador
+
+    if (checkSpikeCollision()) return;
+
+    shoot(time);
+
+    updateProjectiles();
+
+    if (!gameRunning) return;
+
+    updateSaws();
+
+    if (!gameRunning) return;
+
+    drawObstacles();
+    drawSpikes();
+    drawMachines();
+    drawProjectiles();
+    drawSaws();
+    drawDoors();
+    drawButtons();
+    drawCheckpoint();
+    drawGoal();
+    drawPlayer();
+
+    checkWin();
+
+    if (gameRunning) {
+
+        animationId = requestAnimationFrame(draw);
+
+    }
+
+}
+
+</script>
+
+</body>
+</html>
